@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Job Dashboard Login</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; max-width: 720px; }
+    h1 { font-size: 20px; }
+    input[type="text"] { width: 100%; padding: 10px; margin: 12px 0; }
+    button { padding: 10px 14px; cursor: pointer; }
+    .hint { color: #555; font-size: 14px; }
+    .error { color: #b00020; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Enter Access Token</h1>
+  <p class="hint">Paste only the access token value (no "Bearer ").</p>
+  <input id="tokenInput" type="text" placeholder="Access token"/>
+  <button id="saveToken">Continue</button>
+  <div id="error" class="error"></div>
+
+  <script>
+    const tokenInput = document.getElementById("tokenInput");
+    const saveTokenBtn = document.getElementById("saveToken");
+    const errorDiv = document.getElementById("error");
+
+    const storedToken = localStorage.getItem("accessToken");
+    if (storedToken) {
+      tokenInput.value = storedToken;
+    }
+
+    saveTokenBtn.addEventListener("click", () => {
+      const token = tokenInput.value.trim();
+      if (!token) {
+        errorDiv.textContent = "Token is required.";
+        return;
+      }
+      localStorage.setItem("accessToken", token);
+      window.location.href = "/UI/index.html";
+    });
+  </script>
+</body>
+</html>

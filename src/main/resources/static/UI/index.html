@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Job Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    input[type="text"] { width: 520px; max-width: 100%; padding: 8px; }
+    button { padding: 8px 12px; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 20px; }
+    .card { border: 1px solid #ddd; border-radius: 6px; padding: 12px; background: #fff; }
+    .card h3 { margin: 0 0 8px 0; font-size: 16px; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 6px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+    .status { font-weight: bold; }
+    .error { color: #b00020; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Job Dashboard</strong>
+    <button id="refreshNow">Refresh</button>
+    <button id="logout">Logout</button>
+  </header>
+
+  <div id="error" class="error"></div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Pending</h3>
+      <ul id="pendingList"></ul>
+    </div>
+    <div class="card">
+      <h3>Running</h3>
+      <ul id="runningList"></ul>
+    </div>
+    <div class="card">
+      <h3>Done</h3>
+      <ul id="doneList"></ul>
+    </div>
+    <div class="card">
+      <h3>Failed</h3>
+      <ul id="failedList"></ul>
+    </div>
+    <div class="card">
+      <h3>DLQ</h3>
+      <ul id="dlqList"></ul>
+    </div>
+  </div>
+
+  <script>
+    const errorDiv = document.getElementById("error");
+    const refreshBtn = document.getElementById("refreshNow");
+    const logoutBtn = document.getElementById("logout");
+
+    const lists = {
+      PENDING: document.getElementById("pendingList"),
+      RUNNING: document.getElementById("runningList"),
+      DONE: document.getElementById("doneList"),
+      FAILED: document.getElementById("failedList"),
+      DLQ: document.getElementById("dlqList")
+    };
+
+    const storedToken = localStorage.getItem("accessToken");
+    if (!storedToken) {
+      window.location.href = "/UI/login.html";
+    }
+
+    refreshBtn.addEventListener("click", fetchAll);
+    logoutBtn.addEventListener("click", () => {
+      localStorage.removeItem("accessToken");
+      window.location.href = "/UI/login.html";
+    });
+
+    function authHeaders() {
+      const token = localStorage.getItem("accessToken") || "";
+      return token ? { "Authorization": "Bearer " + token } : {};
+    }
+
+    async function fetchJobsByStatus(status) {
+      const url = status === "DLQ"
+        ? "/api/v1/jobs/dlq"
+        : `/api/v1/jobs?status=${status}`;
+      const response = await fetch(url, { headers: authHeaders() });
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`Fetch ${status} failed: ${response.status} ${text}`);
+      }
+      return response.json();
+    }
+
+    function renderList(listEl, jobs) {
+      listEl.innerHTML = "";
+      if (!jobs || jobs.length === 0) {
+        listEl.innerHTML = "<li>—</li>";
+        return;
+      }
+      for (const job of jobs) {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${job.jobId}</span> <span class="status">(${job.status})</span>`;
+        listEl.appendChild(li);
+      }
+    }
+
+    async function fetchAll() {
+      errorDiv.textContent = "";
+      try {
+        const [pending, running, done, failed, dlq] = await Promise.all([
+          fetchJobsByStatus("PENDING"),
+          fetchJobsByStatus("RUNNING"),
+          fetchJobsByStatus("DONE"),
+          fetchJobsByStatus("FAILED"),
+          fetchJobsByStatus("DLQ")
+        ]);
+
+        renderList(lists.PENDING, pending.jobs);
+        renderList(lists.RUNNING, running.jobs);
+        renderList(lists.DONE, done.jobs);
+        renderList(lists.FAILED, failed.jobs);
+        renderList(lists.DLQ, dlq.jobs);
+      } catch (err) {
+        errorDiv.textContent = err.message;
+      }
+    }
+
+    fetchAll();
+    setInterval(fetchAll, 3000);
+  </script>
+</body>
+</html>

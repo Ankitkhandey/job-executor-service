@@ -1,0 +1,39 @@
+spring:
+  datasource:
+    url: 'jdbc:postgresql://localhost:5432/jobdb'
+    username: 'jobuser'
+    password: 'jobpass'
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8081/realms/master
+
+app:
+  scheduler:
+    fixed-delay-ms: 2000
+    batch-size: 10
+  tenant:
+    concurrency-limit: 8
+    rate-limit-per-minute: 10
+  worker:
+    running-delay-ms: 3000
+    failed-delay-ms: 3000
+    retry-base-delay-ms: 2000
+  executor:
+    core-pool-size: 4
+    max-pool-size: 8
+    queue-capacity: 100
+    thread-name-prefix: job-worker-
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
