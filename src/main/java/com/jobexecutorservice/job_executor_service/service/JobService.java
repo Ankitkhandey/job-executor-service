@@ -21,7 +21,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -112,12 +111,7 @@ public class JobService {
         job.setLeasedAt(null);
         Job saved = jobRepository.save(job);
         jobsCreated.increment();
-        MDC.put("jobId", saved.getId());
-        try {
-            log.info("job_submitted jobId={} tenantId={}", saved.getId(), tenantId);
-        } finally {
-            MDC.remove("jobId");
-        }
+        log.info("job_submitted jobId={} tenantId={}", saved.getId(), tenantId);
         return new JobResponse(saved.getId(), saved.getStatus().name());
     }
 

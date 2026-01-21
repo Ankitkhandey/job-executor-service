@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,34 +56,22 @@ public class JobWorker {
             log.info("jobWorker skipping jobId={} status={}", jobId, job.getStatus());
             return;
         }
-        MDC.put("jobId", jobId);
         jobsStarted.increment();
+        log.info("job_started jobId={} tenantId={}", jobId, job.getTenantId());
         try {
-            log.info("job_started jobId={} tenantId={}", jobId, job.getTenantId());
-        } finally {
-            MDC.remove("jobId");
-        }
-        try {
+            if ("FAIL".equalsIgnoreCase(job.getType())) {
+                throw new RuntimeException("Forced failure for DLQ testing");
+            }
             //this was mimicing work
             Thread.sleep(runningDelayMs);
             job.setStatus(JobStatus.DONE);
             job.setLeasedAt(null);
             jobRepository.save(job);
             jobsCompleted.increment();
-            MDC.put("jobId", jobId);
-            try {
-                log.info("job_completed jobId={} tenantId={}", jobId, job.getTenantId());
-            } finally {
-                MDC.remove("jobId");
-            }
+            log.info("job_completed jobId={} tenantId={}", jobId, job.getTenantId());
         } catch (Exception ex) {
             jobsFailed.increment();
-            MDC.put("jobId", jobId);
-            try {
-                log.info("job_failed jobId={} tenantId={}", jobId, job.getTenantId());
-            } finally {
-                MDC.remove("jobId");
-            }
+            log.info("job_failed jobId={} tenantId={}", jobId, job.getTenantId());
             int nextRetry = job.getRetryCount() + 1;
             if (nextRetry >= job.getMaxRetries()) {
                 job.setStatus(JobStatus.DEAD_LETTER);
@@ -92,7 +79,9 @@ public class JobWorker {
             } else {
                 job.setRetryCount(nextRetry);
                 job.setStatus(JobStatus.FAILED);
-                job.setNextRunAt(Instant.now().plusMillis(failedDelayMs));
+                long backoffMs = backoffDelayMs(nextRetry);
+                // failed delay is the minimum waiting time, backoff takes over later
+                job.setNextRunAt(Instant.now().plusMillis(Math.max(failedDelayMs, backoffMs)));
                 jobsRetried.increment();
             }
             job.setLeasedAt(null);

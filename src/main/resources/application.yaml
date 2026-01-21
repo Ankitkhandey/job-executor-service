@@ -20,7 +20,7 @@ app:
     fixed-delay-ms: 2000
     batch-size: 10
   tenant:
-    concurrency-limit: 8
+    concurrency-limit: 5
     rate-limit-per-minute: 10
   worker:
     running-delay-ms: 3000
